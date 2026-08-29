@@ -134,6 +134,10 @@ Your API key is invalid or expired. Generate a new one at [app.monid.ai/access/a
 3. Clear cache: `rm -rf ~/.hermes/plugins/web/monid/__pycache__`
 4. Restart gateway from a separate shell: `hermes gateway restart`
 
+## Related
+
+- [hermes-tinyfish-websearch](https://github.com/ashafizullah/hermes-tinyfish-websearch) — Direct TinyFish plugin (no Monid middleman). Same free search & fetch, connects directly to `api.search.tinyfish.ai` and `api.fetch.tinyfish.ai`.
+
 ## License
 
 MIT © Adam Suchi Hafizullah
