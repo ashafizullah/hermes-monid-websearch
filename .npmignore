@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .git/
 .gitignore
+.omo/
+test_*.py
+.github/

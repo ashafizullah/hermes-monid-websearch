@@ -1,8 +1,16 @@
 """Monid Web Search — user plugin backed by Monid's API (TinyFish).
 
 Routes ``web_search`` tool calls through Monid's HTTP API. Uses TinyFish
-for free web search and page fetches. No search or extract fees — TinyFish
-is $0/call for both ``/search`` and ``/fetch``.
+for web search and page fetches. The official TinyFish docs currently
+advertise /search and /fetch as free ($0/call), but pricing can change
+without notice. This plugin has no runtime price guard and no public
+quota/SLA guarantees were established at the time of writing — verify
+official terms before production use.
+
+Returned search and page content is third-party untrusted content and may
+contain prompt injection or misleading text. Query text and fetched URLs
+leave the local machine when sent to Monid/TinyFish. Never send secrets,
+tokenized data, or private URLs through this provider.
 
 Reference: https://monid.ai/docs/api/overview
 
@@ -10,7 +18,7 @@ Config keys this provider responds to::
 
     web:
       search_backend: "monid"      # explicit per-capability
-      backend: "monid"             # shared fallback
+      extract_backend: "monid"     # explicit per-capability
 
 Optional knobs (under ``web.monid`` in ``config.yaml``)::
 
@@ -19,6 +27,14 @@ Optional knobs (under ``web.monid`` in ``config.yaml``)::
         base_url: "https://api.monid.ai"
         timeout: 60                   # seconds (default 60)
         max_fetch_urls: 5             # max URLs to fetch for extract (default 5)
+        fetch_ttl: 0                  # fetch cache hint (see below)
+
+``fetch_ttl`` controls TinyFish fetch caching:
+
+* **omit** — use TinyFish's default cache behaviour.
+* **0** — request a live fetch, bypassing the cache.
+* **positive integer** — accept cached entries younger than that many
+  seconds.
 
 Auth: reads ``MONID_API_KEY`` via the config-aware env lookup
 (:func:`agent.web_search_provider.get_provider_env`), so a key stored in
@@ -38,6 +54,70 @@ logger = logging.getLogger(__name__)
 DEFAULT_BASE_URL = "https://api.monid.ai"
 DEFAULT_TIMEOUT = 60
 DEFAULT_MAX_FETCH_URLS = 5
+
+
+def _check_provider_http_status(data: Any) -> Optional[str]:
+    """Inspect ``data['providerResponse']['httpStatus']`` when present.
+
+    Returns ``None`` if the field is absent or a 2xx status.  Returns an
+    informative error string for non-2xx statuses.  Booleans are never
+    treated as int to avoid ``bool`` subclassing surprises.
+    """
+    if not isinstance(data, dict):
+        return None
+    provider_response = data.get("providerResponse")
+    if not isinstance(provider_response, dict):
+        return None
+    http_status = provider_response.get("httpStatus")
+    if isinstance(http_status, bool) or not isinstance(http_status, int):
+        return None
+    if 200 <= http_status <= 299:
+        return None
+    return f"Monid provider returned HTTP {http_status}"
+
+
+def _extract_error_per_url(urls: List[str], message: str) -> List[Dict[str, Any]]:
+    """Return one normalized extract error dict per URL."""
+    return [
+        {
+            "url": url,
+            "title": "",
+            "content": "",
+            "raw_content": "",
+            "metadata": {"sourceURL": url},
+            "error": message,
+        }
+        for url in urls
+    ]
+
+
+def _extract_omitted_url_errors(
+    omitted_urls: List[str], max_fetch: int
+) -> List[Dict[str, Any]]:
+    """Return normalized error dicts for URLs excluded by the fetch cap."""
+    return [
+        {
+            "url": url,
+            "title": "",
+            "content": "",
+            "raw_content": "",
+            "metadata": {"sourceURL": url},
+            "error": f"URL excluded: exceeds max_fetch_urls limit of {max_fetch}",
+        }
+        for url in omitted_urls
+    ]
+
+
+def _compose_extract_error(
+    submitted_urls: List[str],
+    omitted_urls: List[str],
+    message: str,
+    max_fetch: int,
+) -> List[Dict[str, Any]]:
+    """Return normalized errors for submitted_urls plus cap-omitted errors."""
+    return _extract_error_per_url(submitted_urls, message) + _extract_omitted_url_errors(
+        omitted_urls, max_fetch
+    )
 
 # ---------------------------------------------------------------------------
 # Config
@@ -66,18 +146,24 @@ def _load_monid_web_config() -> Dict[str, Any]:
 class MonidWebSearchProvider(WebSearchProvider):
     """Search + extract provider backed by Monid's API (TinyFish).
 
-    Uses TinyFish for both search and fetch — both are $0/call. Search
-    returns ranked URLs with titles and snippets. Fetch renders pages in
-    a real browser and returns clean Markdown.
-
-    No LLM in the loop — TinyFish is a deterministic search/fetch service,
-    so results are actual web content, not model-generated summaries.
+    Uses TinyFish for both search and fetch — the official TinyFish docs
+    currently advertise both as free ($0/call), but pricing can change
+    without notice. Search returns ranked URLs with titles and snippets.
+    Fetch renders JavaScript-heavy pages when needed and returns extracted
+    content in the requested format.
 
     Trust model
     -----------
-    TinyFish returns real web content. URLs are real, titles and snippets
-    are extracted from actual pages. Safer than LLM-backed search for
-    untrusted input.
+    Query text and fetched URLs leave the local machine when sent to
+    Monid/TinyFish. Returned content is third-party untrusted content and
+    can contain prompt injection or misleading text. Never send secrets,
+    tokenized data, or private URLs through this provider.
+
+    Failure model
+    -------------
+    Explicitly configured Monid failures are surfaced as errors and Hermes
+    does not silently fall back to another backend. Switch the backend
+    manually in config if desired.
     """
 
     @property
@@ -86,7 +172,7 @@ class MonidWebSearchProvider(WebSearchProvider):
 
     @property
     def display_name(self) -> str:
-        return "Monid (TinyFish) — Free Web Search & Fetch"
+        return "Monid (TinyFish) — Web Search & Fetch"
 
     def is_available(self) -> bool:
         """Cheap availability probe — just checks for the API key."""
@@ -165,8 +251,8 @@ class MonidWebSearchProvider(WebSearchProvider):
             }
 
         logger.info(
-            "Monid web search via %s: '%s' (limit=%d, provider=tinyfish)",
-            base_url, query, limit,
+            "Monid web search via %s (limit=%d, provider=tinyfish)",
+            base_url, limit,
         )
 
         try:
@@ -179,15 +265,10 @@ class MonidWebSearchProvider(WebSearchProvider):
             resp.raise_for_status()
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code if exc.response is not None else 0
-            body = ""
-            try:
-                body = exc.response.text[:300] if exc.response is not None else ""
-            except Exception:  # noqa: BLE001
-                body = ""
-            logger.warning("Monid web search HTTP %d: %s", status, body)
+            logger.warning("Monid web search HTTP %d", status)
             return {
                 "success": False,
-                "error": f"Monid web search returned HTTP {status}: {body}".rstrip(),
+                "error": f"Monid web search returned HTTP {status}",
             }
         except httpx.RequestError as exc:
             logger.warning("Monid web search request error: %s", exc)
@@ -202,12 +283,35 @@ class MonidWebSearchProvider(WebSearchProvider):
                 "error": "Could not parse Monid API reply as JSON",
             }
 
+        if not isinstance(data, dict):
+            logger.warning(
+                "Monid web search: unexpected response type %s",
+                type(data).__name__,
+            )
+            return {
+                "success": False,
+                "error": f"unexpected response: expected dict, got {type(data).__name__}",
+            }
+
         # Monid returns 200 for sync providers (like TinyFish) with the
         # result directly in the response.
-        if data.get("status") == "FAILED":
-            reason = data.get("reason") or "unknown error"
-            logger.warning("Monid web search failed: %s", reason)
-            return {"success": False, "error": f"Monid run failed: {reason}"}
+        status = data.get("status")
+        if status in ("FAILED", "BLOCKED", "STOPPED", "TIMED_OUT"):
+            reason = data.get("reason") or "no reason"
+            logger.warning("Monid web search status %s", status)
+            return {"success": False, "error": f"Monid run {status}: {reason}"}
+        if status in ("READY", "RUNNING", "STOPPING"):
+            run_id = data.get("runId", "unknown")
+            logger.warning("Monid web search status %s (runId=%s): async unsupported", status, run_id)
+            return {
+                "success": False,
+                "error": f"Monid run {status} (runId={run_id}): async runs are unsupported for this synchronous provider",
+            }
+
+        provider_err = _check_provider_http_status(data)
+        if provider_err is not None:
+            logger.warning("Monid web search: %s", provider_err)
+            return {"success": False, "error": provider_err}
 
         output = data.get("output")
         if not isinstance(output, dict):
@@ -225,29 +329,31 @@ class MonidWebSearchProvider(WebSearchProvider):
 
     # -- Extract ----------------------------------------------------------
 
-    def extract(self, urls: List[str]) -> Dict[str, Any]:
-        """Fetch and extract clean Markdown from up to 10 URLs via TinyFish.
+    def extract(self, urls: List[str], **kwargs: Any) -> List[Dict[str, Any]]:
+        """Fetch/extract content through TinyFish using the configured cap, max 10 URLs.
 
-        Returns ``{"success": True, "results": [{url, title, content, ...}]}``
-        on success, ``{"success": False, "error": str}`` on failure.
+        Returns a list of result dicts on success, a list with one error dict
+        per URL on failure.
         """
+        requested_format = kwargs.get("format")
+        if requested_format not in ("markdown", "html"):
+            requested_format = "markdown"
+
         try:
             from tools.interrupt import is_interrupted
 
             if is_interrupted():
-                return {"success": False, "error": "Interrupted"}
+                return _extract_error_per_url(urls, "Interrupted")
         except Exception:  # noqa: BLE001
             pass
 
         api_key = get_provider_env("MONID_API_KEY")
         if not api_key:
-            return {
-                "success": False,
-                "error": (
-                    "MONID_API_KEY environment variable not set. "
-                    "Get your API key at https://app.monid.ai/access/api-keys"
-                ),
-            }
+            return _extract_error_per_url(
+                urls,
+                "MONID_API_KEY environment variable not set. "
+                "Get your API key at https://app.monid.ai/access/api-keys",
+            )
 
         cfg = _load_monid_web_config()
         base_url = cfg.get("base_url") if isinstance(cfg.get("base_url"), str) else DEFAULT_BASE_URL
@@ -264,16 +370,21 @@ class MonidWebSearchProvider(WebSearchProvider):
             max_fetch = DEFAULT_MAX_FETCH_URLS
         max_fetch = max(1, min(max_fetch, 10))
 
-        urls = urls[:max_fetch]
+        submitted_urls = urls[:max_fetch]
+        omitted_urls = urls[max_fetch:]
 
         payload: Dict[str, Any] = {
             "provider": "tinyfish",
             "endpoint": "/fetch",
             "input": {
-                "urls": urls,
-                "format": "markdown",
+                "urls": submitted_urls,
+                "format": requested_format,
             },
         }
+
+        fetch_ttl = cfg.get("fetch_ttl")
+        if isinstance(fetch_ttl, int) and not isinstance(fetch_ttl, bool) and fetch_ttl >= 0:
+            payload["input"]["ttl"] = fetch_ttl
 
         headers = {
             "Authorization": f"Bearer {api_key}",
@@ -283,14 +394,14 @@ class MonidWebSearchProvider(WebSearchProvider):
         try:
             import httpx
         except ImportError:
-            return {
-                "success": False,
-                "error": "httpx is not installed (required for Monid fetch)",
-            }
+            return _compose_extract_error(
+                submitted_urls, omitted_urls,
+                "httpx is not installed (required for Monid fetch)", max_fetch,
+            )
 
         logger.info(
             "Monid web fetch via %s: %d URLs (provider=tinyfish)",
-            base_url, len(urls),
+            base_url, len(submitted_urls),
         )
 
         try:
@@ -303,73 +414,160 @@ class MonidWebSearchProvider(WebSearchProvider):
             resp.raise_for_status()
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code if exc.response is not None else 0
-            body = ""
-            try:
-                body = exc.response.text[:300] if exc.response is not None else ""
-            except Exception:  # noqa: BLE001
-                body = ""
-            logger.warning("Monid web fetch HTTP %d: %s", status, body)
-            return {
-                "success": False,
-                "error": f"Monid web fetch returned HTTP {status}: {body}".rstrip(),
-            }
+            logger.warning("Monid web fetch HTTP %d", status)
+            return _compose_extract_error(
+                submitted_urls, omitted_urls,
+                f"Monid web fetch returned HTTP {status}", max_fetch,
+            )
         except httpx.RequestError as exc:
             logger.warning("Monid web fetch request error: %s", exc)
-            return {"success": False, "error": f"Could not reach Monid: {exc}"}
+            return _compose_extract_error(
+                submitted_urls, omitted_urls,
+                f"Could not reach Monid: {exc}", max_fetch,
+            )
 
         try:
             data = resp.json()
         except Exception as exc:  # noqa: BLE001
             logger.warning("Monid web fetch bad JSON: %s", exc)
-            return {
-                "success": False,
-                "error": "Could not parse Monid API reply as JSON",
-            }
+            return _compose_extract_error(
+                submitted_urls, omitted_urls,
+                "Could not parse Monid API reply as JSON", max_fetch,
+            )
 
-        if data.get("status") == "FAILED":
-            reason = data.get("reason") or "unknown error"
-            logger.warning("Monid web fetch failed: %s", reason)
-            return {"success": False, "error": f"Monid run failed: {reason}"}
+        if not isinstance(data, dict):
+            logger.warning(
+                "Monid web fetch: unexpected response type %s",
+                type(data).__name__,
+            )
+            return _compose_extract_error(
+                submitted_urls, omitted_urls,
+                f"unexpected response: expected dict, got {type(data).__name__}",
+                max_fetch,
+            )
+
+        status = data.get("status")
+        if status in ("FAILED", "BLOCKED", "STOPPED", "TIMED_OUT"):
+            reason = data.get("reason") or "no reason"
+            logger.warning("Monid web fetch status %s", status)
+            return _compose_extract_error(
+                submitted_urls, omitted_urls,
+                f"Monid run {status}: {reason}", max_fetch,
+            )
+        if status in ("READY", "RUNNING", "STOPPING"):
+            run_id = data.get("runId", "unknown")
+            logger.warning("Monid web fetch status %s (runId=%s): async unsupported", status, run_id)
+            return _compose_extract_error(
+                submitted_urls, omitted_urls,
+                f"Monid run {status} (runId={run_id}): async runs are unsupported for this synchronous provider",
+                max_fetch,
+            )
+
+        provider_err = _check_provider_http_status(data)
+        if provider_err is not None:
+            logger.warning("Monid web fetch: %s", provider_err)
+            return _compose_extract_error(
+                submitted_urls, omitted_urls, provider_err, max_fetch,
+            )
 
         output = data.get("output")
         if not isinstance(output, dict):
             logger.warning("Monid web fetch: output is not a dict: %s", type(output).__name__)
-            return {
-                "success": False,
-                "error": "Monid returned unexpected output format",
-            }
+            return _compose_extract_error(
+                submitted_urls, omitted_urls,
+                "Monid returned unexpected output format", max_fetch,
+            )
 
         results = output.get("results")
         if not isinstance(results, list):
             logger.warning("Monid web fetch: results is not a list: %s", type(results).__name__)
-            return {
-                "success": False,
-                "error": "Monid returned unexpected results format",
-            }
+            return _compose_extract_error(
+                submitted_urls, omitted_urls,
+                "Monid returned unexpected results format", max_fetch,
+            )
 
-        extracted: List[Dict[str, Any]] = []
+        # Index results and errors by URL (per-URL queues for duplicates).
+        results_by_url: Dict[str, list] = {}
         for item in results:
             if not isinstance(item, dict):
                 continue
             url = str(item.get("url", "")).strip()
             if not url:
                 continue
-            text = item.get("text", "")
-            if not isinstance(text, str):
-                text = ""
-            extracted.append({
-                "url": url,
-                "title": str(item.get("title", "")).strip(),
-                "content": text,
-                "description": str(item.get("description", "")).strip(),
-                "language": str(item.get("language", "")).strip(),
-            })
+            results_by_url.setdefault(url, []).append(item)
 
-        errors = output.get("errors")
-        if isinstance(errors, list) and errors:
-            logger.warning("Monid web fetch: %d URL(s) failed: %s", len(errors), errors)
+        raw_errors = output.get("errors")
+        errors_by_url: Dict[str, list] = {}
+        if isinstance(raw_errors, list):
+            for err in raw_errors:
+                if not isinstance(err, dict):
+                    continue
+                url = str(err.get("url", "")).strip()
+                if not url:
+                    continue
+                errors_by_url.setdefault(url, []).append(err)
 
-        return {"success": True, "results": extracted}
+        extracted: List[Dict[str, Any]] = []
+        for url in submitted_urls:
+            # Match exact item/error url using per-URL queues.
+            if url in results_by_url:
+                item = results_by_url[url].pop(0)
+                if not results_by_url[url]:
+                    del results_by_url[url]
+                text = item.get("text", "")
+                if not isinstance(text, str):
+                    text = ""
+                title = str(item.get("title", "")).strip()
+                description = str(item.get("description", "")).strip()
+                language = str(item.get("language", "")).strip()
+                item_format = str(item.get("format", "")).strip()
+                final_url = item.get("final_url") or url
+                extracted.append({
+                    "url": url,
+                    "title": title,
+                    "content": text,
+                    "raw_content": text,
+                    "metadata": {
+                        "sourceURL": url,
+                        "final_url": final_url,
+                        "title": title,
+                        "description": description,
+                        "language": language,
+                        "format": item_format or requested_format,
+                    },
+                    "description": description,
+                    "language": language,
+                })
+            elif url in errors_by_url:
+                err = errors_by_url[url].pop(0)
+                if not errors_by_url[url]:
+                    del errors_by_url[url]
+                error_msg = str(err.get("error", ""))
+                metadata: Dict[str, Any] = {"sourceURL": url}
+                if "status" in err:
+                    metadata["status"] = err["status"]
+                extracted.append({
+                    "url": url,
+                    "title": "",
+                    "content": "",
+                    "raw_content": "",
+                    "metadata": metadata,
+                    "error": error_msg,
+                })
+            else:
+                # Backend returned no result for this URL.
+                extracted.append({
+                    "url": url,
+                    "title": "",
+                    "content": "",
+                    "raw_content": "",
+                    "metadata": {"sourceURL": url},
+                    "error": "extract backend returned no result",
+                })
+
+        extracted.extend(_extract_omitted_url_errors(omitted_urls, max_fetch))
+
+        return extracted
 
     # -- Parsing ---------------------------------------------------------
 
@@ -405,11 +603,12 @@ class MonidWebSearchProvider(WebSearchProvider):
 
     def get_setup_schema(self) -> Dict[str, Any]:
         return {
-            "name": "Monid (TinyFish) — Free Web Search & Fetch",
+            "name": "Monid (TinyFish) — Web Search & Fetch",
             "badge": "free",
             "tag": (
-                "Free web search and page fetch via TinyFish on Monid's agent "
-                "infrastructure. No search or extract fees."
+                "Web search and page fetch via TinyFish on Monid's agent "
+                "infrastructure. Official TinyFish docs currently advertise "
+                "search and fetch as free, but pricing can change."
             ),
             "env_vars": [
                 {

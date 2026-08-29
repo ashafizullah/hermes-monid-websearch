@@ -1,19 +1,19 @@
 # hermes-monid-websearch
 
-> Hermes Agent 插件，通过 Monid/TinyFish 实现免费网页搜索和抓取。
+> Hermes Agent 插件，通过 Monid/TinyFish 实现网页搜索和抓取。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![npm version](https://img.shields.io/npm/v/hermes-monid-websearch.svg)](https://www.npmjs.com/package/hermes-monid-websearch)
 [![GitHub stars](https://img.shields.io/github/stars/ashafizullah/hermes-monid-websearch.svg)](https://github.com/ashafizullah/hermes-monid-websearch/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/ashafizullah/hermes-monid-websearch.svg)](https://github.com/ashafizullah/hermes-monid-websearch/issues)
 
-> 🇺🇸 [English](README.md) | 🇮🇩 [Bahasa Indonesia](README_ID.md)
+> [English](README.md) | [Bahasa Indonesia](README_ID.md)
 
 ## 这是什么？
 
-[Hermes Agent](https://hermes-agent.nousresearch.com) 插件，将 `web_search` 和 `web_extract` 工具调用路由到 [Monid](https://monid.ai) API，由 [TinyFish](https://monid.ai/blog/tinyfish) 提供支持。
+[Hermes Agent](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins) 插件，将 `web_search` 和 `web_extract` 工具调用路由到 [Monid](https://monid.ai/docs/api/overview) API，由 [TinyFish](https://monid.ai/blog/tinyfish) 提供支持。
 
-**TinyFish 100% 免费** — 搜索和抓取均为 $0/次。无需订阅，无隐藏费用。
+TinyFish 官方文档目前声称搜索和抓取免费（$0/次）。本插件**没有运行时价格保护**，且在编写本文时未建立公开的配额或 SLA 保证。在生产使用前请核实 TinyFish 的定价和条款。
 
 ## 为什么选择它？
 
@@ -23,53 +23,40 @@
 | Tavily | $8/1K 次 | $0.008/credit |
 | Exa | $7/1K 次 | $1/1K 页 |
 | Brave | $5/1K 次 | — |
-| **TinyFish (本插件)** | **$0** | **$0** |
+| **TinyFish (本插件)** | **目前 $0** | **目前 $0** |
 
-- **免费搜索** — 浏览器渲染的实时网页结果，非缓存
-- **免费抓取** — 在真实浏览器中渲染任意 URL，返回干净 Markdown
-- **无 LLM 参与** — TinyFish 是确定性的，返回真实网页内容
-- **结果新鲜** — 可设置新鲜度窗口，最短至 60 分钟
+- **网页搜索** — 包含标题、URL和摘要的结构化网页结果
+- **网页抓取** — 获取页面，在需要时渲染JavaScript密集型页面，并返回所请求格式的干净提取内容
+- **抓取缓存** — 通过 `fetch_ttl` 控制缓存（省略为 TinyFish 默认值，0 为抓取实时内容）
 
 ## 安装
 
 ### 1. 获取 Monid API 密钥
 
-1. 在 [app.monid.ai](https://app.monid.ai) 创建免费账户
+1. 在 [app.monid.ai](https://app.monid.ai) 创建账户
 2. 前往 [API Keys](https://app.monid.ai/access/api-keys) 生成密钥
 3. 复制密钥（仅显示一次）
 
 ### 2. 安装插件
 
-**选项 A：npm（推荐）**
-
 ```bash
-npm install -g hermes-monid-websearch
-cp -r node_modules/hermes-monid-websearch ~/.hermes/plugins/web/monid
-```
-
-**选项 B：手动安装**
-
-```bash
-git clone https://github.com/ashafizullah/hermes-monid-websearch.git
-cp -r hermes-monid-websearch ~/.hermes/plugins/web/monid
+hermes plugins install ashafizullah/hermes-monid-websearch --enable
 ```
 
 ### 3. 配置 Hermes
 
+通过运行 `hermes tools` 并按照提示配置 `MONID_API_KEY`，或将密钥添加到 `hermes config env-path` 打印的 env 文件中。不要在 shell `echo` 命令中粘贴 API 密钥。
+
+设置按能力的后端：
+
 ```bash
-# 添加 Monid API 密钥
-echo "MONID_API_KEY=monid_live_..." >> ~/.hermes/.env
-
-# 启用插件
-hermes plugins enable web/monid
-
-# 设为默认后端
 hermes config set web.search_backend monid
 hermes config set web.extract_backend monid
-hermes config set web.backend monid
 ```
 
-### 4. 重启网关
+建议按能力配置后端；如果您有意为两种能力使用同一后端，`web.backend` 可作为共享回退选项。
+
+如果 Hermes 网关正在运行，请重启以应用更改：
 
 ```bash
 hermes gateway restart
@@ -77,16 +64,16 @@ hermes gateway restart
 
 ## 使用
 
-配置完成后，Hermes 中的所有 `web_search` 和 `web_extract` 调用将自动通过 TinyFish 路由：
+配置完成后，Hermes 中的所有 `web_search` 和 `web_extract` 调用将通过 TinyFish 路由：
 
 ```
-你：搜索最新 AI agent 信息
-Hermes：[通过 TinyFish 使用 web_search — 免费]
+你：搜索关于 AI agent 的最新新闻
+Hermes：[通过 TinyFish 使用 web_search]
 ```
 
 ```
 你：抓取 https://example.com 的内容
-Hermes：[通过 TinyFish 使用 web_extract — 免费]
+Hermes：[通过 TinyFish 使用 web_extract]
 ```
 
 ## 配置
@@ -99,27 +86,58 @@ web:
     base_url: "https://api.monid.ai"  # Monid API 端点
     timeout: 60                       # 请求超时（秒）
     max_fetch_urls: 5                 # 每次抓取的最大 URL 数 (1-10)
+    fetch_ttl: 0                      # 抓取缓存提示（见下文）
 ```
 
-## 信任模型
+### fetch_ttl
 
-TinyFish 返回**真实网页内容** — URL 是真实的，标题和摘要从实际页面提取。与基于 LLM 的搜索提供商（DeepSeek、xAI）不同，没有模型生成摘要或选择 URL。对于不受信任的输入更安全。
+`fetch_ttl` 选项控制 TinyFish 抓取缓存：
 
-## API 费用
+- **省略** — 使用 TinyFish 的默认缓存行为。
+- **0** — 请求实时抓取，绕过缓存。
+- **正整数** — 接受比该秒数更年轻的缓存条目。
 
-- TinyFish `/search`: **$0/次**
-- TinyFish `/fetch`: **$0/次**
-- Monid 账户: **免费**
+## 信任与隐私
 
-您只需要一个 Monid 账户即可获取 API 密钥。密钥本身免费，TinyFish 调用不收费。
+- **查询文本和抓取的 URL 会离开本机**，发送到 Monid/TinyFish。请勿通过本插件发送密钥、令牌化数据或私有 URL。
+- **返回的内容是第三方不受信任的内容。** 搜索结果和抓取的页面可能包含提示注入、误导性文本或恶意标记。将所有输出视为不受信任。
+- **TinyFish 可能默认缓存抓取结果。** 当需要实时内容时，请使用 `fetch_ttl: 0`。
+
+## 故障行为
+
+当 Monid 调用失败时（网络错误、无效 API 密钥、上游超时等），错误会传递给调用者。**Hermes 不会静默回退到另一个后端。** 如果需要回退行为，请手动配置其他后端。
+
+## 费用
+
+- TinyFish `/search`：目前 $0/次，参见 [TinyFish 文档](https://docs.tinyfish.ai/search-api)
+- TinyFish `/fetch`：目前 $0/次，参见 [TinyFish 文档](https://docs.tinyfish.ai/fetch-api)
+
+**本插件没有运行时价格保护。** 在编写本文时未建立公开的配额或 SLA 保证。在生产使用前，请在 [TinyFish Search](https://docs.tinyfish.ai/search-api) 和 [TinyFish Fetch](https://docs.tinyfish.ai/fetch-api) 核实 TinyFish 的定价和条款。
+
+## 兼容性和测试
+
+在本地运行 provider 单元测试：
+
+```bash
+python -m unittest -v test_provider_extract.py
+```
+
+Dispatcher 集成测试需要已安装的 `hermes-agent` 或 `HERMES_AGENT_PATH` 环境变量：
+
+```bash
+python -m unittest -v test_hermes_dispatcher.py
+```
+
+Dispatcher 集成测试针对 CI 中固定的 hermes-agent 版本（当前为 0.19.0）进行验证，其他 Hermes 版本可能需要调整。
 
 ## 故障排除
 
 ### "MONID_API_KEY environment variable not set"
 
-将密钥添加到 `~/.hermes/.env`：
+将密钥添加到 `hermes config env-path` 打印的 env 文件中：
+
 ```
-MONID_API_KEY=monid_live_...
+MONID_API_KEY=[REDACTED]
 ```
 
 ### "Monid web search returned HTTP 401"
@@ -128,10 +146,9 @@ API 密钥无效或已过期。在 [app.monid.ai/access/api-keys](https://app.mo
 
 ### 插件未加载
 
-1. 检查插件文件存在：`~/.hermes/plugins/web/monid/`
-2. 检查已启用：`hermes plugins list | grep monid`
-3. 清除缓存：`rm -rf ~/.hermes/plugins/web/monid/__pycache__`
-4. 从单独的 shell 重启网关：`hermes gateway restart`
+1. 确认插件已安装：`hermes plugins list --plain --no-bundled | grep monid`
+2. 确认已启用：`hermes plugins enable web-monid`
+3. 重启网关：`hermes gateway restart`
 
 ## 许可证
 
