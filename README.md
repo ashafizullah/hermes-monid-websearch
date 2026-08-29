@@ -6,6 +6,7 @@
 [![npm version](https://img.shields.io/npm/v/hermes-monid-websearch.svg)](https://www.npmjs.com/package/hermes-monid-websearch)
 [![GitHub stars](https://img.shields.io/github/stars/ashafizullah/hermes-monid-websearch.svg)](https://github.com/ashafizullah/hermes-monid-websearch/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/ashafizullah/hermes-monid-websearch.svg)](https://github.com/ashafizullah/hermes-monid-websearch/issues)
+[![CI](https://github.com/ashafizullah/hermes-monid-websearch/actions/workflows/ci.yml/badge.svg)](https://github.com/ashafizullah/hermes-monid-websearch/actions/workflows/ci.yml)
 
 > 🇮🇩 [Bahasa Indonesia](README_ID.md) | 🇨🇳 [中文](README_ZH.md)
 
