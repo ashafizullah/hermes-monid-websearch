@@ -1,7 +1,8 @@
 name: web-monid
-version: 1.0.0
-description: "Monid Web Search — free web search & fetch via TinyFish on Monid's agent infrastructure. Requires MONID_API_KEY (https://app.monid.ai)."
+version: 1.0.1
+description: "Monid Web Search — web search & fetch via TinyFish on Monid's agent infrastructure. Requires MONID_API_KEY (https://app.monid.ai)."
 author: Adam Suchi Hafizullah (user plugin)
+maintainer: 0xrumha (https://github.com/0xrumha)
 kind: backend
 provides_web_providers:
   - monid

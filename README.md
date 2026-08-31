@@ -1,20 +1,20 @@
 # hermes-monid-websearch
 
-> Hermes Agent plugin for Monid/TinyFish — free web search & fetch via Monid's agent infrastructure.
+> Hermes Agent plugin for Monid/TinyFish — web search & fetch via Monid's agent infrastructure.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![npm version](https://img.shields.io/npm/v/hermes-monid-websearch.svg)](https://www.npmjs.com/package/hermes-monid-websearch)
-[![GitHub stars](https://img.shields.io/github/stars/ashafizullah/hermes-monid-websearch.svg)](https://github.com/ashafizullah/hermes-monid-websearch/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/ashafizullah/hermes-monid-websearch.svg)](https://github.com/ashafizullah/hermes-monid-websearch/issues)
-[![CI](https://github.com/ashafizullah/hermes-monid-websearch/actions/workflows/ci.yml/badge.svg)](https://github.com/ashafizullah/hermes-monid-websearch/actions/workflows/ci.yml)
+[![GitHub stars](https://img.shields.io/github/stars/0xrumha/hermes-monid-websearch.svg)](https://github.com/0xrumha/hermes-monid-websearch/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/0xrumha/hermes-monid-websearch.svg)](https://github.com/0xrumha/hermes-monid-websearch/issues)
+[![CI](https://github.com/0xrumha/hermes-monid-websearch/actions/workflows/ci.yml/badge.svg)](https://github.com/0xrumha/hermes-monid-websearch/actions/workflows/ci.yml)
 
-> 🇮🇩 [Bahasa Indonesia](README_ID.md) | 🇨🇳 [中文](README_ZH.md)
+> [Bahasa Indonesia](README_ID.md) | [中文](README_ZH.md)
 
 ## What is this?
 
-A [Hermes Agent](https://hermes-agent.nousresearch.com) plugin that routes `web_search` and `web_extract` tool calls through [Monid](https://monid.ai)'s API, powered by [TinyFish](https://monid.ai/blog/tinyfish).
+A [Hermes Agent](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins) plugin that routes `web_search` and `web_extract` tool calls through [Monid](https://monid.ai/docs/api/overview)'s API, powered by [TinyFish](https://monid.ai/blog/tinyfish).
 
-**TinyFish is 100% free** — both search and fetch cost $0/call. No subscriptions, no API key required for the search itself (just a free Monid account for the API key).
+The official TinyFish docs currently advertise search and fetch as free ($0/call). This plugin has **no runtime price guard** and no public quota/SLA guarantees were established at the time of writing. Verify TinyFish pricing and terms before production use.
 
 ## Why use this?
 
@@ -24,53 +24,40 @@ A [Hermes Agent](https://hermes-agent.nousresearch.com) plugin that routes `web_
 | Tavily | $8/1K calls | $0.008/credit |
 | Exa | $7/1K calls | $1/1K pages |
 | Brave | $5/1K calls | — |
-| **TinyFish (this plugin)** | **$0** | **$0** |
+| **TinyFish (this plugin)** | **currently $0** | **currently $0** |
 
-- **Free search** — browser-rendered results from the live web, never cached
-- **Free fetch** — render any URL in a real browser, get clean Markdown
-- **No LLM in the loop** — TinyFish is deterministic, returns actual web content
-- **Fresh results** — scope searches to a freshness window down to 60 minutes
+- **Web search** — structured web results with titles, URLs, and snippets
+- **Web fetch** — fetch pages, render JavaScript-heavy pages when needed, and return clean extracted content in the requested format
+- **Fetch caching** — control cache via `fetch_ttl` (omit for TinyFish default, 0 for live fetch)
 
 ## Installation
 
 ### 1. Get a Monid API key
 
-1. Create a free account at [app.monid.ai](https://app.monid.ai)
+1. Create an account at [app.monid.ai](https://app.monid.ai)
 2. Go to [API Keys](https://app.monid.ai/access/api-keys) and generate a key
 3. Copy the key (shown only once)
 
 ### 2. Install the plugin
 
-**Option A: npm (recommended)**
-
 ```bash
-npm install -g hermes-monid-websearch
-cp -r node_modules/hermes-monid-websearch ~/.hermes/plugins/web/monid
-```
-
-**Option B: manual**
-
-```bash
-git clone https://github.com/ashafizullah/hermes-monid-websearch.git
-cp -r hermes-monid-websearch ~/.hermes/plugins/web/monid
+hermes plugins install 0xrumha/hermes-monid-websearch --enable
 ```
 
 ### 3. Configure Hermes
 
+Configure `MONID_API_KEY` by running `hermes tools` and following the prompts, or by adding the key to the env file printed by `hermes config env-path`. Do not paste your API key into a shell `echo` command.
+
+Set the per-capability backends:
+
 ```bash
-# Add your Monid API key
-echo "MONID_API_KEY=monid_live_..." >> ~/.hermes/.env
-
-# Enable the plugin
-hermes plugins enable web/monid
-
-# Set as default backend
 hermes config set web.search_backend monid
 hermes config set web.extract_backend monid
-hermes config set web.backend monid
 ```
 
-### 4. Restart gateway
+Per-capability settings are recommended; `web.backend` is supported as a shared fallback if you intentionally want the same backend for both capabilities.
+
+If a Hermes gateway is currently running, restart it to pick up the changes:
 
 ```bash
 hermes gateway restart
@@ -78,16 +65,16 @@ hermes gateway restart
 
 ## Usage
 
-Once configured, all `web_search` and `web_extract` calls in Hermes will automatically route through TinyFish:
+Once configured, all `web_search` and `web_extract` calls in Hermes will route through TinyFish:
 
 ```
-You: Cari informasi tentang AI agent terbaru
-Hermes: [uses web_search via TinyFish — free]
+You: Search for the latest news about AI agents
+Hermes: [uses web_search via TinyFish]
 ```
 
 ```
-You: Ambil konten dari https://example.com
-Hermes: [uses web_extract via TinyFish — free]
+You: Extract the content from https://example.com
+Hermes: [uses web_extract via TinyFish]
 ```
 
 ## Configuration
@@ -100,27 +87,58 @@ web:
     base_url: "https://api.monid.ai"  # Monid API endpoint
     timeout: 60                       # Request timeout in seconds
     max_fetch_urls: 5                 # Max URLs per extract call (1-10)
+    fetch_ttl: 0                      # Fetch cache hint (see below)
 ```
 
-## Trust model
+### fetch_ttl
 
-TinyFish returns **real web content** — URLs are real, titles and snippets are extracted from actual pages. Unlike LLM-backed search providers (DeepSeek, xAI), there's no model generating summaries or picking URLs. Safer for untrusted input.
+The `fetch_ttl` option controls TinyFish fetch caching:
 
-## API costs
+- **omit** — use TinyFish's default cache behaviour.
+- **0** — request a live fetch, bypassing the cache.
+- **positive integer** — accept cached entries younger than that many seconds.
 
-- TinyFish `/search`: **$0/call**
-- TinyFish `/fetch`: **$0/call**
-- Monid account: **free**
+## Trust and privacy
 
-You only need a Monid account to get an API key. The key itself is free, and TinyFish calls are not billed.
+- **Query text and fetched URLs leave your machine** when sent to Monid/TinyFish. Never send secrets, tokenized data, or private URLs through this provider.
+- **Returned content is third-party untrusted content.** Search results and fetched pages can contain prompt injection, misleading text, or malicious markup. Treat all output as untrusted.
+- **TinyFish may cache fetch results by default.** Use `fetch_ttl: 0` when you need live content.
+
+## Failure behaviour
+
+When a Monid call fails (network error, invalid API key, upstream timeout, etc.), the error is surfaced to the caller. **Hermes does not silently fall back to another backend.** If you want fallback behaviour, configure a different backend manually.
+
+## Pricing
+
+- TinyFish `/search`: currently $0/call per [TinyFish docs](https://docs.tinyfish.ai/search-api)
+- TinyFish `/fetch`: currently $0/call per [TinyFish docs](https://docs.tinyfish.ai/fetch-api)
+
+**This plugin has no runtime price guard.** There are no public quota or SLA guarantees at the time of writing. Verify TinyFish pricing and terms at [TinyFish Search](https://docs.tinyfish.ai/search-api) and [TinyFish Fetch](https://docs.tinyfish.ai/fetch-api) before production use.
+
+## Compatibility and testing
+
+Run the provider unit tests locally:
+
+```bash
+python -m unittest -v test_provider_extract.py
+```
+
+The dispatcher integration test requires an installed `hermes-agent` or the `HERMES_AGENT_PATH` environment variable:
+
+```bash
+python -m unittest -v test_hermes_dispatcher.py
+```
+
+The dispatcher integration test is validated against the pinned hermes-agent version used by CI (currently 0.19.0) and may need adjustment for other Hermes versions.
 
 ## Troubleshooting
 
 ### "MONID_API_KEY environment variable not set"
 
-Add your key to `~/.hermes/.env`:
+Add your key to the env file printed by `hermes config env-path`:
+
 ```
-MONID_API_KEY=monid_live_...
+MONID_API_KEY=[REDACTED]
 ```
 
 ### "Monid web search returned HTTP 401"
@@ -129,10 +147,9 @@ Your API key is invalid or expired. Generate a new one at [app.monid.ai/access/a
 
 ### Plugin not loading
 
-1. Check plugin files exist: `~/.hermes/plugins/web/monid/`
-2. Check enabled: `hermes plugins list | grep monid`
-3. Clear cache: `rm -rf ~/.hermes/plugins/web/monid/__pycache__`
-4. Restart gateway from a separate shell: `hermes gateway restart`
+1. Check the plugin is installed: `hermes plugins list --plain --no-bundled | grep monid`
+2. Check it is enabled: `hermes plugins enable web-monid`
+3. Restart the gateway: `hermes gateway restart`
 
 ## Related
 
@@ -141,3 +158,5 @@ Your API key is invalid or expired. Generate a new one at [app.monid.ai/access/a
 ## License
 
 MIT © Adam Suchi Hafizullah
+
+Maintained by [0xrumha](https://github.com/0xrumha)

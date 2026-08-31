@@ -1,14 +1,14 @@
 {
   "name": "hermes-monid-websearch",
-  "version": "1.0.0",
-  "description": "Hermes Agent plugin for Monid/TinyFish — free web search & fetch via Monid's agent infrastructure",
+  "version": "1.0.1",
+  "description": "Hermes Agent plugin for Monid/TinyFish — web search & fetch via Monid's agent infrastructure",
   "main": "provider.py",
   "scripts": {
-    "postinstall": "echo 'Copy plugin files to ~/.hermes/plugins/web/monid/'"
+    "postinstall": "echo 'Installed hermes-monid-websearch. To enable: hermes plugins install 0xrumha/hermes-monid-websearch --enable'"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ashafizullah/hermes-monid-websearch.git"
+    "url": "git+https://github.com/0xrumha/hermes-monid-websearch.git"
   },
   "keywords": [
     "hermes",
@@ -24,9 +24,15 @@
     "agent"
   ],
   "author": "Adam Suchi Hafizullah",
+  "maintainers": [
+    {
+      "name": "0xrumha",
+      "url": "https://github.com/0xrumha"
+    }
+  ],
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/ashafizullah/hermes-monid-websearch/issues"
+    "url": "https://github.com/0xrumha/hermes-monid-websearch/issues"
   },
-  "homepage": "https://github.com/ashafizullah/hermes-monid-websearch#readme"
+  "homepage": "https://github.com/0xrumha/hermes-monid-websearch#readme"
 }

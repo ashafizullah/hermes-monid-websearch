@@ -18,16 +18,35 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install pyyaml
+        run: pip install pyyaml hermes-agent==0.19.0
 
-      - name: Python syntax check
-        run: python -m py_compile provider.py __init__.py
+      - name: Compile Python source
+        run: python -m py_compile provider.py __init__.py test_provider_extract.py test_hermes_dispatcher.py
 
-      - name: Validate YAML files
+      - name: Run provider extract unit tests
+        run: python -m unittest -v test_provider_extract
+
+      - name: Run Hermes dispatcher integration tests
+        run: python -m unittest -v test_hermes_dispatcher
+
+      - name: Validate plugin.yaml
         run: python -c "import yaml; yaml.safe_load(open('plugin.yaml'))"
 
       - name: Validate package.json
         run: python -c "import json; json.load(open('package.json'))"
 
-      - name: Check README exists
+      - name: Check package.json and plugin.yaml versions match
+        run: |
+          python - <<'PY'
+          import json, yaml
+
+          pkg = json.load(open("package.json"))
+          plugin = yaml.safe_load(open("plugin.yaml"))
+          pv = pkg["version"]
+          plv = plugin["version"]
+          assert pv == plv, f"version mismatch: package.json={pv} plugin.yaml={plv}"
+          print(f"OK: package.json={pv} plugin.yaml={plv}")
+          PY
+
+      - name: Check README files exist
         run: test -f README.md && test -f README_ID.md && test -f README_ZH.md
