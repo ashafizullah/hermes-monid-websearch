@@ -4,9 +4,9 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![npm version](https://img.shields.io/npm/v/hermes-monid-websearch.svg)](https://www.npmjs.com/package/hermes-monid-websearch)
-[![GitHub stars](https://img.shields.io/github/stars/ashafizullah/hermes-monid-websearch.svg)](https://github.com/ashafizullah/hermes-monid-websearch/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/ashafizullah/hermes-monid-websearch.svg)](https://github.com/ashafizullah/hermes-monid-websearch/issues)
-[![CI](https://github.com/ashafizullah/hermes-monid-websearch/actions/workflows/ci.yml/badge.svg)](https://github.com/ashafizullah/hermes-monid-websearch/actions/workflows/ci.yml)
+[![GitHub stars](https://img.shields.io/github/stars/0xrumha/hermes-monid-websearch.svg)](https://github.com/0xrumha/hermes-monid-websearch/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/0xrumha/hermes-monid-websearch.svg)](https://github.com/0xrumha/hermes-monid-websearch/issues)
+[![CI](https://github.com/0xrumha/hermes-monid-websearch/actions/workflows/ci.yml/badge.svg)](https://github.com/0xrumha/hermes-monid-websearch/actions/workflows/ci.yml)
 
 > [Bahasa Indonesia](README_ID.md) | [中文](README_ZH.md)
 
@@ -41,7 +41,7 @@ The official TinyFish docs currently advertise search and fetch as free ($0/call
 ### 2. Install the plugin
 
 ```bash
-hermes plugins install ashafizullah/hermes-monid-websearch --enable
+hermes plugins install 0xrumha/hermes-monid-websearch --enable
 ```
 
 ### 3. Configure Hermes
@@ -154,3 +154,5 @@ Your API key is invalid or expired. Generate a new one at [app.monid.ai/access/a
 ## License
 
 MIT © Adam Suchi Hafizullah
+
+Maintained by [0xrumha](https://github.com/0xrumha)

@@ -4,8 +4,8 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![npm version](https://img.shields.io/npm/v/hermes-monid-websearch.svg)](https://www.npmjs.com/package/hermes-monid-websearch)
-[![GitHub stars](https://img.shields.io/github/stars/ashafizullah/hermes-monid-websearch.svg)](https://github.com/ashafizullah/hermes-monid-websearch/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/ashafizullah/hermes-monid-websearch.svg)](https://github.com/ashafizullah/hermes-monid-websearch/issues)
+[![GitHub stars](https://img.shields.io/github/stars/0xrumha/hermes-monid-websearch.svg)](https://github.com/0xrumha/hermes-monid-websearch/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/0xrumha/hermes-monid-websearch.svg)](https://github.com/0xrumha/hermes-monid-websearch/issues)
 
 > [English](README.md) | [中文](README_ZH.md)
 
@@ -40,7 +40,7 @@ Dokumen TinyFish resmi saat ini menyatakan search dan fetch gratis ($0/panggilan
 ### 2. Install plugin
 
 ```bash
-hermes plugins install ashafizullah/hermes-monid-websearch --enable
+hermes plugins install 0xrumha/hermes-monid-websearch --enable
 ```
 
 ### 3. Konfigurasi Hermes
@@ -153,3 +153,5 @@ API key tidak valid atau expired. Generate baru di [app.monid.ai/access/api-keys
 ## Lisensi
 
 MIT © Adam Suchi Hafizullah
+
+Dipelihara oleh [0xrumha](https://github.com/0xrumha)

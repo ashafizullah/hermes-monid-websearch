@@ -4,8 +4,8 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![npm version](https://img.shields.io/npm/v/hermes-monid-websearch.svg)](https://www.npmjs.com/package/hermes-monid-websearch)
-[![GitHub stars](https://img.shields.io/github/stars/ashafizullah/hermes-monid-websearch.svg)](https://github.com/ashafizullah/hermes-monid-websearch/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/ashafizullah/hermes-monid-websearch.svg)](https://github.com/ashafizullah/hermes-monid-websearch/issues)
+[![GitHub stars](https://img.shields.io/github/stars/0xrumha/hermes-monid-websearch.svg)](https://github.com/0xrumha/hermes-monid-websearch/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/0xrumha/hermes-monid-websearch.svg)](https://github.com/0xrumha/hermes-monid-websearch/issues)
 
 > [English](README.md) | [Bahasa Indonesia](README_ID.md)
 
@@ -40,7 +40,7 @@ TinyFish 官方文档目前声称搜索和抓取免费（$0/次）。本插件**
 ### 2. 安装插件
 
 ```bash
-hermes plugins install ashafizullah/hermes-monid-websearch --enable
+hermes plugins install 0xrumha/hermes-monid-websearch --enable
 ```
 
 ### 3. 配置 Hermes
@@ -153,3 +153,5 @@ API 密钥无效或已过期。在 [app.monid.ai/access/api-keys](https://app.mo
 ## 许可证
 
 MIT © Adam Suchi Hafizullah
+
+由 [0xrumha](https://github.com/0xrumha) 维护
